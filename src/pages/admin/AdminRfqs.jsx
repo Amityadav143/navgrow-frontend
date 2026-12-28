@@ -7,8 +7,9 @@
  * quote to the buyer (who can then accept/reject).
  */
 import React, { useState, useEffect } from 'react';
-import { FileText, Send, CheckCircle, Clock, Package, Building2, Loader2, IndianRupee } from 'lucide-react';
-import { rfqApi } from '@/lib/api';
+import { FileText, Send, CheckCircle, Clock, Package, Building2, Loader2, IndianRupee, Sparkles } from 'lucide-react';
+import { rfqApi, adminAiApi } from '@/lib/api';
+import { unitPlural } from '@/lib/variants';
 import { usePaginated, useMutation } from '@/hooks/useApi';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -31,6 +32,7 @@ const AdminRfqs = () => {
   const [terms, setTerms] = useState('100% advance');
   const [validity, setValidity] = useState(15);
   const [message, setMessage] = useState('');
+  const [drafting, setDrafting] = useState(false);
   const [sending, setSending] = useState(false);
 
   // Load full detail when an RFQ is selected
@@ -161,7 +163,7 @@ const AdminRfqs = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="text-white text-sm font-medium leading-snug">{it.productName}</p>
-                        <p className="text-gray-500 text-xs">Qty: {it.quantity}{it.sku && ` · ${it.sku}`} · GST {it.gstRate ?? 18}%</p>
+                        <p className="text-gray-500 text-xs">Qty: {it.quantity}{it.unitLabel ? ` ${unitPlural(it.unitLabel, it.quantity)}` : ''}{it.sku && ` · ${it.sku}`} · GST {it.gstRate ?? 18}%</p>
                         {it.backorder ? (
                           <p className="inline-flex items-center mt-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-bold">
                             BACKORDER · {it.stockAtRequest == null || it.stockAtRequest <= 0
@@ -181,7 +183,7 @@ const AdminRfqs = () => {
                           onChange={e => setPrices(p => ({ ...p, [it.id]: e.target.value }))}
                           className="w-24 bg-transparent text-white text-sm px-1.5 py-1.5 focus:outline-none" />
                       </div>
-                      <span className="text-gray-500 text-xs">× {it.quantity} =</span>
+                      <span className="text-gray-500 text-xs">× {it.quantity}{it.unitLabel ? ` ${unitPlural(it.unitLabel, it.quantity)}` : ''} =</span>
                       <span className="text-white text-sm font-semibold">{inr((parseFloat(prices[it.id]) || 0) * it.quantity)}</span>
                     </div>
                   </div>
@@ -223,7 +225,23 @@ const AdminRfqs = () => {
                 </div>
               </div>
 
-              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={2}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-400">Note to the buyer (shown in the quotation email)</span>
+                <button type="button" disabled={drafting}
+                  onClick={async () => {
+                    setDrafting(true);
+                    try {
+                      const { data } = await adminAiApi.draft('rfq_note', { rfqId: String(selected.id), validityDays: String(validity || 15), paymentTerms: terms || '' });
+                      if (data?.text) setMessage(data.text);
+                    } catch (e) {
+                      toast({ title: 'Couldn’t draft the note', description: e?.response?.data?.message || 'Try again in a moment.', variant: 'destructive' });
+                    } finally { setDrafting(false); }
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-amber-300 border border-amber-500/40 hover:bg-amber-500/10 disabled:opacity-50">
+                  {drafting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} {drafting ? 'Drafting…' : 'Draft with AI'}
+                </button>
+              </div>
+              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3}
                 placeholder="Message to buyer (delivery timeline, certifications, etc.)"
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg text-white text-sm px-3 py-2 focus:outline-none resize-none" />
 

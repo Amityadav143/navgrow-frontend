@@ -9,7 +9,8 @@
  *
  * Licensed for: navgrow.org (Production Deployment Only)
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Search, Package, Truck, CheckCircle, Clock, XCircle, MapPin } from 'lucide-react';
 import { ordersApi } from '@/lib/api';
@@ -36,14 +37,16 @@ const OrderTrackPage = () => {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
 
-  const track = async (e) => {
-    e.preventDefault();
-    if (!orderNum.trim()) return;
+  const [params] = useSearchParams();
+
+  const runTrack = useCallback(async (num) => {
+    const ref = String(num || '').trim().toUpperCase();
+    if (!ref) return;
     setLoading(true);
     setError('');
     setOrder(null);
     try {
-      const { data } = await ordersApi.track(orderNum.trim().toUpperCase());
+      const { data } = await ordersApi.track(ref);
       setOrder(data);
     } catch (err) {
       setError(err.response?.status === 404
@@ -52,7 +55,18 @@ const OrderTrackPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  const track = (e) => { e.preventDefault(); runTrack(orderNum); };
+
+  // Links in order emails open this page with ?order=NG-… — look it up straight away.
+  useEffect(() => {
+    const fromLink = (params.get('order') || '').trim();
+    if (fromLink && /^[A-Za-z0-9/_-]{3,40}$/.test(fromLink)) {
+      setOrderNum(fromLink.toUpperCase());
+      runTrack(fromLink);
+    }
+  }, [params, runTrack]);
 
   const currentStep = order ? STEPS.indexOf(order.status) : -1;
 

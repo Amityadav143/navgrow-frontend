@@ -6,6 +6,7 @@
  * Unauthorised copying or distribution is strictly prohibited.
  */
 
+import { isQuoteOnly } from './quoteOnly';
 import { effectiveTiers, hasOptions, lineKeyOf, optionNamesOf, variantLabel, variantMoq } from '@/lib/variants';
 
 /**
@@ -41,6 +42,8 @@ export function toCartItem(product, extra = {}) {
     unitLabel: product.unitLabel || undefined,
     // A product sold in options can't go in the cart until one is chosen.
     needsOption: hasOptions(product) || undefined,
+    // Sold on quotation only — the cart refuses it and offers a quote instead.
+    quoteOnly: isQuoteOnly(product) || undefined,
     optionNames: hasOptions(product) ? optionNamesOf(product) : undefined,
     mrp:      product.mrp != null ? Number(product.mrp) : undefined,
     image:    product.image || product.imageUrl,

@@ -18,6 +18,8 @@
  * here used to show on pages and in Google's structured data.
  */
 
+import { BUILDING_MATERIALS } from './buildingMaterials';
+
 export const PRODUCTS = [
   {
     id: 1, slug: 'industrial-safety-helmet-isi',
@@ -421,11 +423,12 @@ const BASIC_PRODUCTS = [
     hsn: '6116', gstRate: 12,      tagline: 'ANSI A4 Cut Resistance. Wrist to Elbow.', price: 420, mrp: 560, rating: 0, reviews: 0, badge: '',           image: 'https://images.unsplash.com/photo-1567361808960-dec9cb578182?w=800&q=80', images: ['https://images.unsplash.com/photo-1567361808960-dec9cb578182?w=800&q=80'], inStock: true, stockQty: 120, sku: 'NGP-PPE-020', summary: 'ANSI A4 cut-resistant sleeves from wrist to elbow. UHMWPE fibre construction. Worn over gloves to protect forearms when handling sharp metal components.', features: ['ANSI A4 cut resistance — handles sheet metal and sharp rail clips', 'UHMWPE fibre (Ultra-High Molecular Weight Polyethylene)', 'Machine washable (40°C) — maintain cut resistance after 50 washes', 'Thumb opening for secure positioning', 'One size fits most — 18 cm wide × 45 cm long', 'Pair supplied'], specs: [{ label: 'Cut Standard', value: 'ANSI A4' }, { label: 'Material', value: 'UHMWPE fibre' }, { label: 'Length', value: '45 cm (wrist to elbow)' }, { label: 'Width', value: '18 cm (flat)' }, { label: 'Washable', value: 'Yes, 40°C' }], warranty: '3 months. Replace when visible cuts or abrasion damage are present.', applications: ['Sheet metal handling in fabrication shops', 'Rail clip and spring clip installation', 'Glass and ceramic component handling', 'Worn over cut gloves for double protection on extreme-risk tasks'], benefits: ['Worn over Level D gloves — combined cut protection covers all forearm and hand laceration risks'] },
 ];
 
-// Merge expanded + basic
+// Merge expanded + basic, plus the quote-only building materials (RFQ only)
 const allProductIds = new Set(PRODUCTS.map(p => p.id));
 export const ALL_PRODUCTS = [
   ...PRODUCTS,
   ...BASIC_PRODUCTS.filter(p => !allProductIds.has(p.id)),
+  ...BUILDING_MATERIALS.filter(p => !allProductIds.has(p.id)),
 ].sort((a, b) => a.id - b.id);
 
 // Helper: get by slug

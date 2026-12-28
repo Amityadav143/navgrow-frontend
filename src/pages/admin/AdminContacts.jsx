@@ -10,8 +10,8 @@
  * Licensed for: navgrow.org (Production Deployment Only)
  */
 import React, { useState, useCallback } from 'react';
-import { MessageSquare, Mail, CheckCircle, Clock, Send, Reply, X, AlertCircle, Search, RefreshCw } from 'lucide-react';
-import { contactApi } from '@/lib/api';
+import { MessageSquare, Mail, CheckCircle, Clock, Send, Reply, X, AlertCircle, Search, RefreshCw, Sparkles, Loader2 } from 'lucide-react';
+import { contactApi, adminAiApi } from '@/lib/api';
 import { usePaginated, useMutation } from '@/hooks/useApi';
 import { useToast } from '@/components/ui/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -23,6 +23,7 @@ const AdminContacts = () => {
   const [replyText,   setReplyText]   = useState('');
   const [replySending,setReplySending]= useState(false);
   const [replyDone,   setReplyDone]   = useState(false);
+  const [drafting,    setDrafting]    = useState(false);
 
   const { items, loading, setFilter, refetch } = usePaginated(contactApi.list);
   const [markRead, { loading: marking }] = useMutation(contactApi.markRead);
@@ -202,14 +203,32 @@ const AdminContacts = () => {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide">
-                    Reply to {selected.name}
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide">
+                      Reply to {selected.name}
+                    </label>
+                    {/* Copilot drafts a reply from the customer's message; the admin edits before sending. */}
+                    <button type="button" disabled={drafting}
+                      onClick={async () => {
+                        setDrafting(true);
+                        try {
+                          const { data } = await adminAiApi.draft('contact_reply', { messageId: String(selected.id) });
+                          if (data?.text) setReplyText(data.text);
+                          toast({ title: 'Draft ready', description: 'Read it through and adjust before sending.' });
+                        } catch (e) {
+                          toast({ title: 'Couldn’t draft a reply', description: e?.response?.data?.message || 'Try again in a moment.', variant: 'destructive' });
+                        } finally { setDrafting(false); }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-amber-300 border border-amber-500/40 hover:bg-amber-500/10 disabled:opacity-50">
+                      {drafting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                      {drafting ? 'Drafting…' : 'Draft with AI'}
+                    </button>
+                  </div>
                   <textarea
                     value={replyText}
                     onChange={e => setReplyText(e.target.value)}
                     rows={4}
-                    placeholder={`Dear ${selected.name},\n\nThank you for reaching out to Navgrow Engineering…`}
+                    placeholder={`Write your reply to ${selected.name}… The greeting, sign-off and Navgrow branding are added automatically.`}
                     className="w-full px-3 py-2.5 bg-gray-900 border border-gray-700 rounded-xl text-sm text-white
                                focus:outline-none focus:border-blue-500 placeholder-gray-600 resize-y"
                   />

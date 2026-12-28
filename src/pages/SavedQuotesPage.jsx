@@ -10,6 +10,7 @@
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { useSearchParams } from 'react-router-dom';
 import {
   FileText, Plus, X, CheckCircle2, Clock, XCircle, Search,
   IndianRupee, Package, ArrowRight, Loader2, Trash2,
@@ -17,6 +18,8 @@ import {
 import PageHero from '@/components/PageHero';
 import { rfqApi } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import { unitPlural } from '@/lib/variants';
+import { quoteKeyFor, rememberQuoteKey } from '@/lib/quoteKeys';
 import useSeo from '@/hooks/useSeo';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
@@ -74,6 +77,21 @@ const SavedQuotesPage = () => {
     } catch { /* ignore */ }
   }, []);
 
+  // Quote emails link here with ?rfq=RFQ-… — add that quote to the list so it opens ready to review.
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const fromLink = (params.get('rfq') || '').trim().toUpperCase();
+    if (!fromLink || !/^[A-Z0-9/_-]{3,40}$/.test(fromLink)) return;
+    rememberQuoteKey(fromLink, (params.get('k') || '').trim());
+    setRefs((prev) => {
+      if (prev.includes(fromLink)) return prev;
+      const next = [fromLink, ...prev];
+      try { localStorage.setItem(keyFor(user), JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+
   const persist = useCallback((list) => {
     setRefs(list);
     try { localStorage.setItem(keyFor(user), JSON.stringify(list)); } catch { /* ignore */ }
@@ -82,7 +100,7 @@ const SavedQuotesPage = () => {
   const fetchQuote = useCallback(async (num) => {
     setLoading((l) => ({ ...l, [num]: true }));
     try {
-      const { data } = await rfqApi.track(num);
+      const { data } = await rfqApi.track(num, quoteKeyFor(num));
       setQuotes((q) => ({ ...q, [num]: data }));
     } catch {
       setQuotes((q) => ({ ...q, [num]: { error: true, rfqNumber: num } }));
@@ -133,7 +151,7 @@ const SavedQuotesPage = () => {
     if (refs.includes(num)) { setInput(''); return; }
     setAdding(true);
     try {
-      const { data } = await rfqApi.track(num);
+      const { data } = await rfqApi.track(num, quoteKeyFor(num));
       setQuotes((q) => ({ ...q, [num]: data }));
       persist([...refs, num]);
       setInput('');
@@ -308,10 +326,15 @@ const SavedQuotesPage = () => {
                     {!isLoading && q && !q.error && (
                       <>
                         <div className="mb-3"><StatusBadge status={q.status} /></div>
+                        {q.limited && (
+                          <p className="mb-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                            {q.message || 'Open the link in your quotation email, or sign in with the email you used, to see prices and items.'}
+                          </p>
+                        )}
 
                         {/* Totals */}
                         <div className="rounded-xl bg-gray-50 p-3 mb-3 space-y-1.5">
-                          <Row label="Items" value={`${q.items?.length || 0}`} icon={Package} />
+                          <Row label="Items" value={`${q.lineCount ?? q.items?.length ?? 0}`} icon={Package} />
                           {q.quotedSubtotal != null && <Row label="Subtotal" value={money(q.quotedSubtotal)} />}
                           {q.quotedGst != null && <Row label="GST" value={money(q.quotedGst)} />}
                           {q.quotedShipping != null && <Row label="Shipping" value={money(q.quotedShipping)} />}
@@ -327,7 +350,7 @@ const SavedQuotesPage = () => {
                             {q.items.slice(0, 5).map((it, i) => (
                               <div key={i} className="flex items-center justify-between text-xs py-1 border-b border-gray-50 last:border-0">
                                 <span className="text-gray-600 truncate pr-2">
-                                  {it.productName} × {it.quantity}
+                                  {it.productName} × {it.quantity}{it.unitLabel ? ` ${unitPlural(it.unitLabel, it.quantity)}` : ''}
                                   {it.backorder && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">backorder</span>}
                                 </span>
                                 <span className="text-gray-400 shrink-0">{it.quotedUnitPrice != null ? money(it.quotedUnitPrice) : '—'}</span>

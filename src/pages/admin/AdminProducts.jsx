@@ -22,6 +22,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import ImageUploadInput from '@/components/admin/ImageUploadInput';
 import VariantEditor from '@/components/admin/VariantEditor';
+import AiProductCopyButton from '@/components/admin/AiProductCopyButton';
 import { initOptionsState, optionsPayload, validateOptions, summarizeRows } from '@/lib/variantEditor';
 import { filesApi } from '@/lib/api';
 import { GST_RATES, gstLabel } from '@/lib/gst';
@@ -34,7 +35,7 @@ const CATEGORIES = [
   'Safety Equipment','Railway Tools','Maintenance Supplies',
   'Testing & Inspection','PPE & Workwear',
   'Industrial Equipment','Electrical & Electronics',
-  'Civil & Construction','IT & Technology','Other',
+  'Civil & Construction','Building Materials','IT & Technology','Other',
 ];
 
 /* ── Gallery upload — uploads one or more files, appends their URLs ───────── */
@@ -228,6 +229,8 @@ const ProductForm = ({ initial, onSave, onCancel, saving, categories = CATEGORIE
     deliveryRestricted:false, allowedPincodes:'', deliveryAreaNote:'',
     // Options & price range (e.g. cement by brand / grade / pack size) and bulk prices
     optionsEnabled:false, optionAxes:[{ name:'', values:'' }], optionRows:[], unitLabel:'', priceTiers:'',
+    // Sold on quotation only (RFQ): no online price; buyers pick these choices when enquiring.
+    quoteOnly:false, quoteOptions:'',
   };
   // API nulls would turn controlled inputs uncontrolled — fall back to defaults.
   const cleanInitial = Object.fromEntries(Object.entries(initial || {}).filter(([, v]) => v !== null && v !== undefined));
@@ -277,7 +280,36 @@ const ProductForm = ({ initial, onSave, onCancel, saving, categories = CATEGORIE
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormInput label="Product Name" fieldKey="name"     required placeholder="e.g. Safety Helmet ISI" form={form} onChange={handleChange} full />
           <FormInput label="SKU"          fieldKey="sku"      placeholder="Blank = auto (NGP-…)" form={form} onChange={handleChange} />
-          {form.optionsEnabled ? (
+          {/* Sold on quotation — enquiry-only products such as ready-mix concrete or sand */}
+          <div className="col-span-2 rounded-xl border border-amber-700/50 bg-amber-950/20 px-4 py-3">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" checked={Boolean(form.quoteOnly)}
+                onChange={e => handleChange('quoteOnly', e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-amber-500" />
+              <span>
+                <span className="block text-sm font-bold text-white">Sold on quotation only (RFQ)</span>
+                <span className="block text-xs text-gray-400 mt-0.5">
+                  The shop shows “Price on request” and a “Get a quote” form instead of a price and cart. Use it for bulk
+                  materials priced per site and quantity. Price, MRP and options are not used.
+                </span>
+              </span>
+            </label>
+            {form.quoteOnly && (
+              <div className="mt-3">
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide mb-1.5">Enquiry options (one per line)</label>
+                <textarea rows={3} value={form.quoteOptions || ''} onChange={e => handleChange('quoteOptions', e.target.value)}
+                  placeholder={'Grade: M20, M25, M30\nPlacement: Pump, Chute'}
+                  className="w-full px-3 py-2.5 bg-gray-900 border border-gray-700 rounded-xl text-sm text-white font-mono focus:outline-none focus:border-amber-500 placeholder-gray-600" />
+                <p className="text-[11px] text-gray-500 mt-1">Buyers tap one value per line; the choice is sent with their enquiry. Set the unit (m³, tonne, cft…) under bulk pricing.</p>
+              </div>
+            )}
+          </div>
+          {form.quoteOnly ? (
+            <div className="col-span-2 md:col-span-1 rounded-xl border border-amber-800/60 bg-gray-900 px-3 py-2.5 text-xs text-gray-300">
+              <p className="font-bold text-white">Price on request</p>
+              <p className="text-gray-400 mt-0.5">Quoted per enquiry from Admin › RFQs. No online price or checkout.</p>
+            </div>
+          ) : form.optionsEnabled ? (
             <div className="col-span-2 md:col-span-1 rounded-xl border border-blue-900/60 bg-gray-900 px-3 py-2.5 text-xs text-gray-300">
               <p className="font-bold text-white">Price, MRP &amp; stock are set per option</p>
               <p className="text-gray-400 mt-0.5">
@@ -337,7 +369,10 @@ const ProductForm = ({ initial, onSave, onCancel, saving, categories = CATEGORIE
 
           {/* Description */}
           <div className="col-span-2">
-            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide mb-1.5">Description</label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide">Description</label>
+              <AiProductCopyButton form={form} onChange={handleChange} />
+            </div>
             <textarea value={form.description} onChange={e => handleChange('description', e.target.value)}
               rows={3} placeholder="Detailed product description…"
               className="w-full px-3 py-2.5 bg-gray-900 border border-gray-700 rounded-xl text-sm text-white
@@ -578,7 +613,9 @@ const AdminProducts = () => {
     category:    form.category,
     // Sold in options: the product price is the lowest option price (the server
     // recomputes it from the options anyway).
-    price:       form.optionsEnabled ? (summarizeRows(form.optionRows).min ?? 0) : Number(form.price),
+    price:       form.quoteOnly ? 0 : form.optionsEnabled ? (summarizeRows(form.optionRows).min ?? 0) : Number(form.price),
+    quoteOnly:   Boolean(form.quoteOnly),
+    quoteOptions: form.quoteOnly ? (form.quoteOptions || '') : undefined,
     mrp:         form.mrp !== '' && form.mrp != null ? Number(form.mrp) : null,
     gstRate:     form.gstRate !== '' && form.gstRate != null && Number.isFinite(Number(form.gstRate)) ? Number(form.gstRate) : 18,
     hsnCode:     (form.hsnCode || '').trim() || undefined,
@@ -608,7 +645,11 @@ const AdminProducts = () => {
   });
 
   const handleSave = async (form) => {
-    const optionErrors = validateOptions(form);
+    if (form.quoteOnly && form.optionsEnabled) {
+      toast({ title: 'Choose one way to sell', description: 'A product sold on quotation can’t also have priced options. Switch off “Sold in options”, or untick “Sold on quotation”.', variant: 'destructive' });
+      return;
+    }
+    const optionErrors = form.quoteOnly ? [] : validateOptions(form);
     if (optionErrors.length) {
       toast({ title: 'Check the options & prices', description: optionErrors.slice(0, 3).join(' '), variant: 'destructive' });
       return;
@@ -844,7 +885,9 @@ const AdminProducts = () => {
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-500">{p.category}</td>
                       <td className="px-4 py-3">
-                        {p.hasVariants && Number(p.priceMax) > Number(p.price) ? (
+                        {p.quoteOnly ? (
+                          <p className="text-xs font-bold text-amber-700 whitespace-nowrap">On request · RFQ</p>
+                        ) : p.hasVariants && Number(p.priceMax) > Number(p.price) ? (
                           <p className="font-bold text-gray-900 text-xs whitespace-nowrap">₹{p.price?.toLocaleString('en-IN')} – ₹{Number(p.priceMax).toLocaleString('en-IN')}</p>
                         ) : (
                           <p className="font-bold text-gray-900 text-xs">₹{p.price?.toLocaleString('en-IN')}</p>

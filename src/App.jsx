@@ -51,6 +51,7 @@ const AdminProducts      = React.lazy(() => import('@/pages/admin/AdminProducts'
 const AdminContacts      = React.lazy(() => import('@/pages/admin/AdminContacts'));
 const AdminQuotes        = React.lazy(() => import('@/pages/admin/AdminQuotes'));
 const AdminRfqs          = React.lazy(() => import('@/pages/admin/AdminRfqs'));
+const AdminAssistant     = React.lazy(() => import('@/pages/admin/AdminAssistant'));
 const AdminNews          = React.lazy(() => import('@/pages/admin/AdminNews'));
 const AdminCoupons       = React.lazy(() => import('@/pages/admin/AdminCoupons'));
 const EditorLayout       = React.lazy(() => import('@/pages/editor/EditorLayout'));
@@ -220,6 +221,7 @@ function App() {
           <Route path="contacts"element={<P perm="MESSAGES"><AdminContacts /></P>} />
           <Route path="quotes"  element={<P perm="QUOTES"><AdminQuotes /></P>} />
           <Route path="rfqs"    element={<P perm="RFQS"><AdminRfqs /></P>} />
+          <Route path="assistant" element={<W><AdminAssistant /></W>} />
           <Route path="news"    element={<P perm="NEWS"><AdminNews /></P>} />
           <Route path="coupons" element={<P perm="COUPONS"><AdminCoupons /></P>} />
           <Route path="settings"  element={<P perm="SETTINGS"><AdminSettings /></P>} />

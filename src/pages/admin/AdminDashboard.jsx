@@ -16,12 +16,14 @@ import {
   LayoutDashboard, Package, ShoppingCart, MessageSquare, FileText,
   Users, Newspaper, Image, Briefcase, Tag, ChevronRight, Bell, Settings,
   TrendingUp, AlertCircle, CheckCircle, Clock, BarChart2, ClipboardList, Layers, FileDown, Percent, Truck, Menu, X,
-  Crown, ShieldCheck, LogIn, Lock, Loader2, KeyRound, Star,
+  Crown, ShieldCheck, LogIn, Lock, Loader2, KeyRound, Star, Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useApi } from '@/hooks/useApi';
 import { analyticsApi } from '@/lib/api';
 import AuthModal from '@/components/AuthModal';
+import CopilotLauncher from '@/components/admin/CopilotLauncher';
+import AiInsightsCard from '@/components/admin/AiInsightsCard';
 
 // Each item declares the Permission it needs (perm). Items with no perm are
 // visible to any admin-area user. The sidebar hides items the user lacks access
@@ -29,6 +31,7 @@ import AuthModal from '@/components/AuthModal';
 const NAV_ITEMS = [
   // Overview
   { path: '/admin',           label: 'Dashboard',      icon: LayoutDashboard, exact: true, group: 'Overview' },
+  { path: '/admin/assistant', label: 'AI Copilot',     icon: Sparkles,                    group: 'Overview' },
   // Commerce
   { path: '/admin/orders',    label: 'Orders',         icon: ShoppingCart,                group: 'Commerce', perm: 'ORDERS' },
   { path: '/admin/products',  label: 'Products',       icon: Package,                     group: 'Commerce', perm: 'PRODUCTS' },
@@ -243,6 +246,7 @@ export const AdminLayout = () => {
         <main className="flex-1 overflow-auto">
           <Outlet />
         </main>
+        <CopilotLauncher />
       </div>
     </div>
   );
@@ -341,6 +345,9 @@ const AdminHome = () => {
           </Link>
         </div>
       </div>
+
+      {/* Copilot: what needs attention today (late RFQs, stock-outs, unread enquiries…) */}
+      <AiInsightsCard />
 
       {/* Super Admin: access management shortcut */}
       {isSuperAdmin && (

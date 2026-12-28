@@ -237,7 +237,7 @@ export function priceFreshness(iso, now = Date.now()) {
 export function unitPlural(unit, n = 2) {
   const u = String(unit || '').trim();
   if (!u) return n === 1 ? 'unit' : 'units';
-  if (n === 1 || /^(kg|g|gm|mt|t|l|ltr|ml|m|mm|cm|sqft|sq ft|cft|cum|rmt)$/i.test(u) || /s$/i.test(u)) return u;
+  if (n === 1 || /^(kg|g|gm|mt|t|l|ltr|ml|m|mm|cm|ft|rft|sqft|sq ft|sqm|sq m|m²|m2|cft|cum|cbm|m³|m3|rmt)$/i.test(u) || /s$/i.test(u)) return u;
   if (/(x|ch|sh)$/i.test(u)) return `${u}es`;
   return `${u}s`;
 }

@@ -26,6 +26,8 @@ import { isOutOfStock, liveStock, moqOf, stockOf } from '@/lib/stock';
 import { liveOptionFields } from '@/lib/productMap';
 import { hasOptions, priceRange, bestDiscountPct, perUnit, optionNamesOf, activeVariants, variantLabel } from '@/lib/variants';
 import { rupees } from '@/lib/pricing';
+import { isQuoteOnly } from '@/lib/quoteOnly';
+import { QuotePriceTag } from '@/components/QuoteEnquiryPanel';
 
 const CATS    = ['All', ...Array.from(new Set(PRODUCTS.map(p => p.cat)))];
 const SORTS   = ['Featured', 'Price: Low to High', 'Price: High to Low', 'Top Rated', 'Most Reviewed'];
@@ -132,7 +134,9 @@ const ProductCard = ({ product, onBuyNow }) => {
         </div>
 
         {/* Price */}
-        {opts && range ? (
+        {isQuoteOnly(product) ? (
+          <QuotePriceTag product={product} className="mb-3" />
+        ) : opts && range ? (
         <div className="mb-3">
           <div className="flex items-baseline gap-1.5 flex-wrap">
             <span className="text-xl font-extrabold text-gray-900">
@@ -165,7 +169,7 @@ const ProductCard = ({ product, onBuyNow }) => {
 
         {/* Stock status — honest availability at a glance. Out-of-stock is always
             shown (it affects buying); positive counts follow the admin toggle. */}
-        {product.stockQty != null && (isOutOfStock(product) || showStock) && (
+        {!isQuoteOnly(product) && product.stockQty != null && (isOutOfStock(product) || showStock) && (
           <div className="mb-2 text-[11px] font-semibold">
             {opts ? (
               isOutOfStock(product)
@@ -195,7 +199,13 @@ const ProductCard = ({ product, onBuyNow }) => {
         </button>
 
         {/* Actions */}
-        {product.sample ? (
+        {isQuoteOnly(product) ? (
+          // Sold on quotation: the product page collects grade, quantity and date.
+          <Link to={`/shop/${product.slug || product.id}#quote-enquiry`} onClick={() => trackView(product)}
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold btn-gold shadow hover:opacity-90 transition-opacity">
+            <FileText className="h-3.5 w-3.5" /> Get a quote
+          </Link>
+        ) : product.sample ? (
           <Link to={`/shop/${product.slug || product.id}`}
             className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold border-2 border-blue-200 text-blue-700 hover:bg-blue-50">
             View details
@@ -317,12 +327,18 @@ const RecentlyViewed = ({ liveProducts }) => {
                   <p className="text-xs text-blue-600 font-bold uppercase tracking-wide mb-0.5">{p.cat}</p>
                   <Link to={`/shop/${p.slug || p.id}`} className="text-xs font-bold text-gray-900 line-clamp-2 hover:text-blue-600 block mb-2">{p.name}</Link>
                   <p className="text-sm font-extrabold text-gray-900 mb-2">
-                    {hasOptions(p) && priceRange(p).max > priceRange(p).min
+                    {isQuoteOnly(p) ? 'Price on request'
+                      : hasOptions(p) && priceRange(p).max > priceRange(p).min
                       ? `₹${priceRange(p).min.toLocaleString('en-IN')} – ₹${priceRange(p).max.toLocaleString('en-IN')}`
                       : `₹${p.price?.toLocaleString('en-IN')}`}
                     {p.unitLabel && <span className="text-[10px] font-semibold text-gray-400">{perUnit(p)}</span>}
                   </p>
-                  {!Array.isArray(liveProducts) ? (
+                  {isQuoteOnly(p) ? (
+                    <Link to={`/shop/${p.slug || p.id}#quote-enquiry`}
+                      className="block w-full py-1.5 rounded-lg text-xs font-bold text-center btn-gold hover:opacity-90">
+                      Get a quote
+                    </Link>
+                  ) : !Array.isArray(liveProducts) ? (
                     // Live shop not confirmed (still loading / unreachable): an old
                     // snapshot is never offered for sale — open the product instead.
                     <Link to={`/shop/${p.slug || p.id}`}
@@ -413,6 +429,7 @@ const ShopPage = () => {
   const [priceMax, setPriceMax]     = useState('');
   const [inStockOnly, setInStockOnly] = useState(false);
   const { totalItems, setCartOpen, addItem, clearCart } = useCart();
+  const { addToRfq: addSearchToRfq } = useRfq();
   const navigate = useNavigate();
 
   // Scroll to products grid when filter/sort changes (skip initial mount)
@@ -447,19 +464,23 @@ const ShopPage = () => {
         activeVariants(p).some(v => variantLabel(v).toLowerCase().includes(q) || String(v.sku || '').toLowerCase().includes(q))
       );
     }
-    if (inStockOnly) list = list.filter(p => !isOutOfStock(p));
+    // Quote-only materials are always available to enquire about, so they stay listed.
+    if (inStockOnly) list = list.filter(p => isQuoteOnly(p) || !isOutOfStock(p));
     // Price range filter
     // A product sold in options matches when any of its options is in the range.
-    if (priceMin !== '') list = list.filter(p => (hasOptions(p) ? priceRange(p).max : p.price) >= Number(priceMin));
-    if (priceMax !== '') list = list.filter(p => p.price <= Number(priceMax));
+    // Price-on-request items have no price to compare, so price filters leave them out.
+    if (priceMin !== '') list = list.filter(p => !isQuoteOnly(p) && (hasOptions(p) ? priceRange(p).max : p.price) >= Number(priceMin));
+    if (priceMax !== '') list = list.filter(p => !isQuoteOnly(p) && p.price <= Number(priceMax));
 
-    if (sort === 'Price: Low to High')  list.sort((a, b) => a.price - b.price);
-    if (sort === 'Price: High to Low')  list.sort((a, b) => b.price - a.price);
+    // Price sorts list priced products first; "Price on request" items follow.
+    const q = (p) => (isQuoteOnly(p) ? 1 : 0);
+    if (sort === 'Price: Low to High')  list.sort((a, b) => q(a) - q(b) || a.price - b.price);
+    if (sort === 'Price: High to Low')  list.sort((a, b) => q(a) - q(b) || b.price - a.price);
     if (sort === 'Top Rated')           list.sort((a, b) => b.rating - a.rating);
     if (sort === 'Most Reviewed')       list.sort((a, b) => (b.reviews||0) - (a.reviews||0));
     // Featured: available products first (out-of-stock ones stay listed — they can
     // still be quoted — but shouldn't crowd the top of the shop), then featured, rating.
-    const oos = (p) => (isOutOfStock(p) ? 1 : 0);
+    const oos = (p) => (!isQuoteOnly(p) && isOutOfStock(p) ? 1 : 0);
     if (sort === 'Featured')             list.sort((a, b) => oos(a) - oos(b) || (b.featured?1:0) - (a.featured?1:0) || (b.rating||0) - (a.rating||0));
     return list;
   }, [cat, debouncedSearch, sort, priceMin, priceMax, inStockOnly, ACTIVE_PRODUCTS]);
@@ -589,10 +610,16 @@ const ShopPage = () => {
                   className="px-4 py-2 rounded-xl border-2 border-gray-200 text-gray-600 text-sm font-bold hover:border-blue-300 hover:text-blue-600 transition-colors">
                   Clear filters
                 </button>
-                <Link to="/quote"
+                {/* Not in the catalogue? Turn the search into a quote line (sourced to order). */}
+                <button type="button"
+                  onClick={() => {
+                    const wanted = (search || '').trim().slice(0, 120);
+                    addSearchToRfq({ id: `custom:${(wanted || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 50)}`, name: wanted || 'Item not listed in the shop', quoteOnly: true }, 1, null,
+                      { specification: wanted ? `Looking for: ${wanted}` : 'Describe the item, grade and quantity you need' });
+                  }}
                   className="px-4 py-2 rounded-xl brand-gradient text-white text-sm font-bold hover:opacity-90 transition-opacity">
-                  Request a quote
-                </Link>
+                  {search?.trim() ? `Request a quote for “${search.trim().slice(0, 40)}”` : 'Request a quote'}
+                </button>
               </div>
             </div>
           ) : (

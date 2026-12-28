@@ -11,6 +11,7 @@
  * Each line is keyed by product — or by product AND option for products sold
  * in options (e.g. Cement: UltraTech · OPC 53 and ACC · PPC are separate lines).
  */
+import { isQuoteOnly } from '@/lib/quoteOnly';
 import React, { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 import { track } from '@/lib/analytics';
 import { lineKeyOf, variantLabel } from '@/lib/variants';
@@ -44,6 +45,8 @@ export const rfqReducer = (state, action) => {
                 // Refresh availability with the latest figures we were given.
                 stockQty: action.item.stockQty ?? i.stockQty ?? null,
                 outOfStock: action.item.outOfStock ?? i.outOfStock ?? false,
+                // A newly chosen spec (grade, size, date) replaces the old note.
+                specification: action.item.specification || i.specification,
               }
             : i);
       }
@@ -77,7 +80,7 @@ export const RfqProvider = ({ children }) => {
    * Accepts a product, a cart line (which already carries productId / variantId)
    * or a product plus the chosen option.
    */
-  const addToRfq = useCallback((product, quantity = 1, variant = null) => {
+  const addToRfq = useCallback((product, quantity = 1, variant = null, extra = {}) => {
     if (!product) return;
     const productId = product.productId ?? product.id;
     const variantId = variant?.id ?? product.variantId ?? null;
@@ -90,12 +93,14 @@ export const RfqProvider = ({ children }) => {
     const src = variant || product;
     const raw = src.stockQty ?? src.stock_qty;
     const stockNum = Number(raw);
-    const knownStock = raw !== null && raw !== undefined && raw !== '' && Number.isFinite(stockNum);
+    // Quote-only products (ready-mix concrete, sand…) are made to order: stock doesn't apply.
+    const quoteOnly = isQuoteOnly(product) || extra.quoteOnly === true;
+    const knownStock = !quoteOnly && raw !== null && raw !== undefined && raw !== '' && Number.isFinite(stockNum);
     const qty = Math.max(1, parseInt(quantity, 10) || 1);
     dispatch({
       type: 'ADD',
       item: {
-        key:         lineKeyOf(productId, variantId),
+        key:         extra.key || lineKeyOf(productId, variantId),
         productId,
         variantId:   variantId || undefined,
         variantLabel: optionText || undefined,
@@ -107,7 +112,9 @@ export const RfqProvider = ({ children }) => {
         listPrice:   Number(src.price) || null,
         unitLabel:   product.unitLabel || undefined,
         stockQty:    knownStock ? stockNum : null,
-        outOfStock:  knownStock ? stockNum <= 0 : src.inStock === false,
+        outOfStock:  quoteOnly ? false : (knownStock ? stockNum <= 0 : src.inStock === false),
+        quoteOnly:   quoteOnly || undefined,
+        specification: extra.specification || undefined,
         quantity:    qty,
       },
     });

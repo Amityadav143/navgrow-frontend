@@ -19,6 +19,7 @@ import { isOutOfStock, liveStock } from '@/lib/stock';
 import { toCartItem } from '@/lib/cartItem';
 import { liveOptionFields } from '@/lib/productMap';
 import { hasOptions, priceRange, perUnit } from '@/lib/variants';
+import { isQuoteOnly } from '@/lib/quoteOnly';
 import { productsApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { ALL_PRODUCTS } from '@/lib/productData';
@@ -215,12 +216,18 @@ const ShopPreview = () => {
                   <p className="font-bold text-gray-900 text-sm mt-1 mb-3 line-clamp-2 leading-snug">{p.name}</p>
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-gray-900">
-                      {hasOptions(p) && priceRange(p).max > priceRange(p).min
+                      {isQuoteOnly(p) ? <span className="text-sm">Price on request</span>
+                        : hasOptions(p) && priceRange(p).max > priceRange(p).min
                         ? `₹${priceRange(p).min.toLocaleString('en-IN')} – ₹${priceRange(p).max.toLocaleString('en-IN')}`
                         : `₹${p.price.toLocaleString('en-IN')}`}
-                      {p.unitLabel && <span className="text-[11px] font-semibold text-gray-400">{perUnit(p)}</span>}
+                      {p.unitLabel && !isQuoteOnly(p) && <span className="text-[11px] font-semibold text-gray-400">{perUnit(p)}</span>}
                     </span>
-                    {p.sample || (hasOptions(p) && !isOutOfStock(p)) ? (
+                    {isQuoteOnly(p) ? (
+                      <Link to={`/shop/${p.slug || p.id}#quote-enquiry`}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold btn-gold">
+                        <FileText className="h-3.5 w-3.5" /> Get quote
+                      </Link>
+                    ) : p.sample || (hasOptions(p) && !isOutOfStock(p)) ? (
                       <Link to={`/shop/${p.slug || p.id}`}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border-2 border-blue-200 text-blue-700 hover:bg-blue-50">
                         {hasOptions(p) ? 'Options' : 'View'} <ArrowRight className="h-3.5 w-3.5" />

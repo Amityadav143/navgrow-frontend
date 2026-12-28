@@ -244,7 +244,8 @@ export const reviewsApi = {
 
 export const rfqApi = {
   submit:      (d)             => api.post('/rfqs', d),
-  track:       (number)        => api.get(`/rfqs/track/${number}`),
+  // Prices and items need the buyer's key (from their email / this browser) or a sign-in.
+  track:       (number, key)   => api.get(`/rfqs/track/${number}`, { params: key ? { k: key } : undefined }),
   mine:        (params)        => api.get('/rfqs/mine', { params }),
   accept:      (id)            => api.post(`/rfqs/${id}/accept`),
   reject:      (id, reason)    => api.post(`/rfqs/${id}/reject`, { reason }),
@@ -380,6 +381,14 @@ export const analyticsApi = {
   funnel:       (days) => api.get('/admin/analytics/funnel', { params: { days: days || 30 } }),
 };
 
+// Navgrow Copilot — AI assistant in the admin console (read-only answers and drafts)
+export const adminAiApi = {
+  status:   ()               => api.get('/admin/ai/status', { skipErrorToast: true }),
+  insights: ()               => api.get('/admin/ai/insights', { skipErrorToast: true }),
+  chat:     (messages)       => api.post('/admin/ai/chat', { messages }, { timeout: 90000 }),
+  draft:    (kind, input)    => api.post('/admin/ai/draft', { kind, input }, { timeout: 60000 }),
+};
+
 // ── User API ──────────────────────────────────────────────────────────────────
 export const userApi = {
   profile:       () => api.get('/users/me'),
@@ -433,4 +442,7 @@ export const notificationSettingsApi = {
   save:      (d)  => api.put('/admin/notification-settings', d),
   testEmail: (to) => api.post('/admin/notification-settings/test-email', null, { params: { to } }),
   testSms:   (to) => api.post('/admin/notification-settings/test-sms', null, { params: { to } }),
+  // Every email the platform sends, and a sample rendering of one (Admin › Notifications)
+  emailTemplates: ()    => api.get('/admin/notification-settings/email-templates'),
+  emailTemplate:  (key) => api.get(`/admin/notification-settings/email-templates/${encodeURIComponent(key)}`),
 };

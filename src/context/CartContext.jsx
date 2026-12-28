@@ -328,7 +328,16 @@ export const CartProvider = ({ children }) => {
       });
       return Promise.resolve({ ok: false, reason: 'not_live' });
     }
-    // A product sold in options (brand / grade / size…) needs one chosen first.
+    // Sold on quotation only (ready-mix concrete, sand…): never bought online.
+    if (item.quoteOnly) {
+      toast({
+        title: `${item.name || 'This product'} is sold on quotation`,
+        description: "Prices depend on grade, quantity and your site. Request a quote and we'll reply within 1 business day.",
+        action: quoteAction(item, item.qty),
+      });
+      return Promise.resolve({ ok: false, reason: 'quote_only' });
+    }
+        // A product sold in options (brand / grade / size…) needs one chosen first.
     if (item.needsOption && !item.variantId) {
       const names = optionNamesOf(item);
       toast({

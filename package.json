@@ -14,7 +14,8 @@
     "check": "npm run check:syntax && npm run check:imports",
     "test": "vitest run",
     "verify:seo": "node scripts/verify-seo-live.mjs",
-    "verify:social": "node scripts/verify-social.mjs"
+    "verify:social": "node scripts/verify-social.mjs",
+    "lint": "eslint --ext .js,.jsx,.mjs src scripts"
   },
   "dependencies": {
     "@emailjs/browser": "^4.3.3",

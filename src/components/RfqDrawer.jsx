@@ -20,6 +20,8 @@ import useEscapeKey from '@/hooks/useEscapeKey';
 import useBodyScrollLock from '@/hooks/useBodyScrollLock';
 import { rfqApi } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import { unitPlural } from '@/lib/variants';
+import { rememberQuoteKey } from '@/lib/quoteKeys';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^[6-9]\d{9}$/;
@@ -123,6 +125,7 @@ const RfqDrawer = () => {
         items: items.map(i => ({
           productId: i.productId, variantId: i.variantId || undefined, productName: i.productName, sku: i.sku,
           quantity: i.quantity, specification: i.specification || '', gstRate: i.gstRate ?? 18,
+          unitLabel: i.unitLabel || undefined,
         })),
       };
       const { data } = await rfqApi.submit(payload);
@@ -131,6 +134,7 @@ const RfqDrawer = () => {
       // Auto-track this RFQ on the Saved Quotes page so the buyer doesn't have
       // to re-enter the number to follow its status.
       if (data?.rfqNumber) {
+        rememberQuoteKey(data.rfqNumber, data.trackKey);
         try {
           const KEY = 'ng_saved_quotes';
           const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -181,7 +185,7 @@ const RfqDrawer = () => {
                 </div>
                 <div>
                   <h2 className="text-white font-extrabold text-base leading-tight">Request for Quote</h2>
-                  <p className="text-blue-100 text-xs">{totalItems} item{totalItems !== 1 ? 's' : ''} · GST invoice</p>
+                  <p className="text-blue-100 text-xs">{items.length} product{items.length !== 1 ? 's' : ''} · GST invoice</p>
                 </div>
               </div>
               <button onClick={close} aria-label="Close" className="p-2 rounded-lg hover:bg-white/15 text-white">
@@ -238,7 +242,11 @@ const RfqDrawer = () => {
                             <div className="flex-1 min-w-0">
                               <p className="font-bold text-gray-800 text-sm leading-snug line-clamp-2">{it.productName}</p>
                               {it.sku && <p className="text-[11px] text-gray-400 mt-0.5">SKU: {it.sku}</p>}
-                              {it.outOfStock ? (
+                              {it.quoteOnly ? (
+                                <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-bold">
+                                  <FileText className="h-3 w-3" /> Made to order · priced in your quote
+                                </span>
+                              ) : it.outOfStock ? (
                                 <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
                                   <Clock className="h-3 w-3" /> Out of stock · we'll source it
                                 </span>
@@ -256,6 +264,7 @@ const RfqDrawer = () => {
                                     className="w-12 text-center text-sm font-bold border-0 focus:outline-none bg-transparent" />
                                   <button aria-label="Increase" onClick={() => updateQty(rfqKeyOf(it), it.quantity + 1)}
                                     className="p-1.5 hover:bg-gray-50 rounded-r-lg"><Plus className="h-3.5 w-3.5 text-gray-500" /></button>
+                                  {it.unitLabel && <span className="pr-2 text-[11px] font-semibold text-gray-500">{unitPlural(it.unitLabel, it.quantity)}</span>}
                                 </div>
                                 <button aria-label="Remove" onClick={() => removeItem(rfqKeyOf(it))}
                                   className="p-1.5 text-gray-300 hover:text-red-500 transition-colors"><Trash2 className="h-4 w-4" /></button>

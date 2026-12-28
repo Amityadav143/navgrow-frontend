@@ -120,7 +120,7 @@ const HeroVisual = () => (
       {/* KPI row */}
       <div className="grid grid-cols-3 gap-2 px-5 mb-4">
         {[
-          { label: 'Active Projects', value: '8',    delta: '+3', color: 'text-blue-300',  bar: 'bg-blue-500' },
+          { label: 'Active Projects', value: '11',    delta: '+3', color: 'text-blue-300',  bar: 'bg-blue-500' },
           { label: 'Compliance',      value: '100%', delta: '✓',  color: 'text-green-300', bar: 'bg-green-500' },
           { label: 'On Schedule',     value: '94%',  delta: '+2%',color: 'text-amber-300', bar: 'bg-amber-500' },
         ].map(k => (
@@ -146,10 +146,11 @@ const HeroVisual = () => (
       {/* Project cards */}
       <div className="px-5 mb-4 space-y-2">
         {[
-          { name: 'Locomotive Hand-Brake Modification', client: 'Indian Railways · NFR Zone',       status: 'IN PROGRESS', pct: 78, color: 'bg-blue-500'    },
+          { name: 'Traction Motor Drop Detection System', client: 'Indian Railways · NFR Zone',       status: 'IN PROGRESS', pct: 40, color: 'bg-blue-500'    },
+          { name: 'Locomotive Hand-Brake Modification', client: 'Indian Railways · NFR Zone',       status: 'IN PROGRESS', pct: 80, color: 'bg-blue-500'    },
           { name: 'Industrial Lube-Oil Storage Warehouse',  client: 'Wabtec Corporation',                status: 'COMPLETED',   pct: 100,color: 'bg-green-500'   },
           { name: 'Rainwater Leakage Testing Plant For Electric Locomotives',          client: 'Indian Railways',      status: 'COMPLETED',   pct: 100, color: 'bg-green-500'   },
-          { name: 'Rooftop Solar Installation',          client: 'Industrial Client · Siliguri',      status: 'IN REVIEW',   pct: 55, color: 'bg-amber-500'   },
+          { name: 'Rooftop Solar Installation',          client: 'Industrial Client · Siliguri',      status: 'COMPLETED',   pct: 100, color: 'bg-amber-500'   },
         ].map((p, i) => (
           <motion.div key={p.name}
             initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}

@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { Mail, MessageSquare, Send, Save, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
 import { notificationSettingsApi } from '@/lib/api';
 import { useToast } from '@/components/ui/use-toast';
+import EmailTemplateGallery from '@/components/admin/EmailTemplateGallery';
 
 const EMAIL_FIELDS = [
   { key: 'careersEmail', label: 'Careers / Job applications', hint: 'Job applications & CV submissions' },
@@ -222,6 +223,8 @@ const AdminNotifications = () => {
           If a test fails, the message shows the reason. SMS needs a provider (MSG91/Twilio) set above — “Log only” never sends real SMS.
         </div>
       </section>
+
+      <EmailTemplateGallery />
     </div>
   );
 };

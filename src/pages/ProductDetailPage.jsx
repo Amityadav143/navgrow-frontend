@@ -40,6 +40,8 @@ import {
 } from '@/lib/variants';
 import { unitPriceFor, tierTable, nextTier, rupees } from '@/lib/pricing';
 import { buildProductSchema, buildProductBreadcrumb } from '@/lib/productSchema';
+import QuoteEnquiryPanel from '@/components/QuoteEnquiryPanel';
+import { isQuoteOnly } from '@/lib/quoteOnly';
 
 /* ─── helpers ────────────────────────────────────────────────────────────── */
 // "₹440" / "₹411.60" — the GST split (₹400 ÷ 1.18) used to print "₹338.983".
@@ -801,6 +803,9 @@ const ProductDetailPage = () => {
   // Every option sold out (vs. just the chosen one) — then "notify me" makes sense.
   const allSoldOut  = !stockUnknown && !product.inStock;
   const handleQuote = () => addToRfq(product, qty, variant);
+  // Sold on quotation (ready-mix concrete, sand…): enquiry panel instead of price + cart.
+  const quoteOnly = isQuoteOnly(product);
+  const goToEnquiry = () => document.getElementById('quote-enquiry')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const totalRevs = reviews.length || product.reviews || 0;
 
   // Rating breakdown for display (mix backend + product data)
@@ -863,7 +868,9 @@ const ProductDetailPage = () => {
               <div className="absolute top-3 left-3 flex flex-col gap-2 z-10">
                 {product.badge && <span className="badge-gold">{product.badge}</span>}
                 {d > 0 && <span className="badge-blue">{d}% OFF — Save {fmt(saved)}</span>}
-                {outOfStock && <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-500 text-white">Out of Stock</span>}
+                {quoteOnly
+                  ? <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-gray-900">Price on request</span>
+                  : outOfStock && <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-500 text-white">Out of Stock</span>}
               </div>
 
               {/* Wishlist */}
@@ -996,7 +1003,9 @@ const ProductDetailPage = () => {
                   Be the first to review
                 </button>
               )}
-              {stockUnknown
+              {quoteOnly
+                ? <span className="flex items-center gap-1 text-blue-800 text-sm font-bold"><FileText className="h-4 w-4"/>Made to order · price on request</span>
+                : stockUnknown
                 ? <span className="flex items-center gap-1 text-gray-400 text-sm font-semibold">{apiLoading ? <><Loader2 className="h-4 w-4 animate-spin"/>Checking stock…</> : 'Stock not confirmed'}</span>
                 : pv.inStock
                 ? <span className="flex items-center gap-1 text-green-600 text-sm font-bold"><CheckCircle className="h-4 w-4"/>In Stock</span>
@@ -1042,6 +1051,9 @@ const ProductDetailPage = () => {
                 onPick={chooseVariant} unitText={unitText} />
             )}
 
+            {quoteOnly ? (
+              <QuoteEnquiryPanel product={product} />
+            ) : (<>
             {/* Pricing */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-5">
               {options && !variant ? (
@@ -1355,6 +1367,8 @@ const ProductDetailPage = () => {
               </a>
             </div>
 
+            </>)}
+
             {/* Share */}
             <div className="flex items-center gap-3">
               <button onClick={handleShare}
@@ -1651,12 +1665,17 @@ const ProductDetailPage = () => {
       >
         <div className="flex items-center gap-3 max-w-lg mx-auto">
           <div className="flex-1 min-w-0">
-            <p className="font-extrabold text-gray-900 text-base leading-none">{fmt(unitNow * qty)}{unitText && qty === 1 ? <span className="text-xs font-semibold text-gray-400">{unitText}</span> : null}</p>
+            {quoteOnly ? <p className="font-extrabold text-gray-900 text-base leading-none">Price on request</p> : <p className="font-extrabold text-gray-900 text-base leading-none">{fmt(unitNow * qty)}{unitText && qty === 1 ? <span className="text-xs font-semibold text-gray-400">{unitText}</span> : null}</p>}
             {unitNow < pv.price ? <p className="text-xs text-emerald-700 font-semibold">Bulk price · Save {fmt((pv.price - unitNow) * qty)}</p>
               : d > 0 ? <p className="text-xs text-green-600 font-semibold">{d}% OFF · Save {fmt(saved * qty)}</p>
               : options && variant ? <p className="text-xs text-gray-500 font-semibold truncate">{variantLabel(variant)}</p> : null}
           </div>
-          {outOfStock ? (
+          {quoteOnly ? (
+            <button onClick={goToEnquiry}
+              className="flex-[2] py-3 rounded-2xl font-bold text-sm btn-gold flex items-center justify-center gap-2">
+              <FileText className="h-4 w-4"/>Get a Quote
+            </button>
+          ) : outOfStock ? (
             <>
             <button aria-label="Notify me when back in stock"
               onClick={() => { const el = document.getElementById('back-in-stock'); el?.scrollIntoView({ behavior: 'smooth' }); el?.querySelector('input')?.focus(); }}

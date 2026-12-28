@@ -34,6 +34,9 @@ export function liveOptionFields(p) {
     variants,
     optionNames,
     unitLabel: p?.unitLabel || '',
+    // Sold on quotation only: "Price on request" + enquiry, never the cart.
+    quoteOnly: p?.quoteOnly === true,
+    quoteOptions: p?.quoteOptions || '',
     priceTiers: p?.priceTiers || null,
     priceMax: p?.priceMax != null ? Number(p.priceMax) : null,
     priceUpdatedAt: p?.priceUpdatedAt || null,
